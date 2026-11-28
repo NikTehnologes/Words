@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Частотный словарь русского языка</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f0f2f5;
+      color: #1f2937;
+      line-height: 1.5;
+    }
+    h1 { text-align: center; color: #1e3a5f; margin-bottom: 4px; }
+    .subtitle { text-align: center; color: #6b7280; margin-top: 0; margin-bottom: 24px; }
+    .card {
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,.06);
+      margin-bottom: 20px;
+    }
+    .dropzone {
+      display: block;
+      border: 2px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 24px;
+      text-align: center;
+      color: #64748b;
+      cursor: pointer;
+      transition: all .2s;
+      margin-bottom: 12px;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: #3498db;
+      background: #f0f8ff;
+      color: #3498db;
+    }
+    .dropzone input { display: none; }
+    textarea {
+      width: 100%;
+      height: 120px;
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-family: ui-monospace, monospace;
+      font-size: 13px;
+      resize: vertical;
+      margin-bottom: 12px;
+    }
+    button {
+      background: #3498db;
+      color: #fff;
+      border: none;
+      padding: 11px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: 500;
+      transition: background .15s;
+    }
+    button:hover { background: #2980b9; }
+    button.secondary { background: #e5e7eb; color: #374151; }
+    button.secondary:hover { background: #d1d5db; }
+    .toolbar {
+      display: none;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 15px;
+    }
+    .toolbar.show { display: flex; }
+    .search-box {
+      flex: 1;
+      min-width: 200px;
+      padding: 10px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 15px;
+    }
+    select {
+      padding: 10px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 15px;
+      background: #fff;
+    }
+    .stats {
+      display: none;
+      padding: 10px 14px;
+      background: #eff6ff;
+      border-left: 4px solid #3498db;
+      border-radius: 4px;
+      color: #1e40af;
+      font-size: 14px;
+      margin-bottom: 15px;
+    }
+    .stats.show { display: block; }
+    table {
+      display: none;
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 12px rgba(0,0,0,.06);
+    }
+    table.show { display: table; }
+    th, td {
+      padding: 11px 15px;
+      text-align: left;
+      border-bottom: 1px solid #eef1f5;
+    }
+    th {
+      background: #1e3a5f;
+      color: #fff;
+      position: sticky;
+      top: 0;
+      font-weight: 600;
+      font-size: 14px;
+      z-index: 10;
+    }
+    th[data-sort] { cursor: pointer; user-select: none; }
+    th[data-sort]:hover { background: #2c5282; }
+    th .arrow { opacity: .4; margin-left: 4px; font-size: 12px; }
+    tbody tr:hover { background: #f8fafc; }
+    .rank-cell { color: #94a3b8; font-variant-numeric: tabular-nums; }
+    mark { background: #fef08a; padding: 0 2px; border-radius: 2px; }
+    .empty {
+      display: none;
+      text-align: center;
+      color: #94a3b8;
+      padding: 40px;
+    }
+    .empty.show { display: block; }
+    .hint { color: #64748b; font-size: 14px; margin: 0 0 10px; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: #e0e7ff;
+      color: #3730a3;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <h1>Частотный словарь русского языка</h1>
+  <p class="subtitle">Сортировка по алфавиту · Поиск · Фильтры</p>
+
+  <div class="card">
+    <p class="hint"><strong>Шаг 1.</strong> Загрузите текстовый файл или вставьте список вручную.</p>
+    <label class="dropzone" id="dropzone">
+      <input type="file" id="fileInput" accept=".txt,text/plain">
+      <div>📁 Перетащите файл сюда или <strong>нажмите, чтобы выбрать</strong></div>
+    </label>
+    <textarea id="textInput" placeholder="…или вставьте текст списка. Формат строки: «123 слово часть_речи»"></textarea>
+    <button id="processBtn">Обработать</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar" id="toolbar">
+    <input type="text" id="searchInput" class="search-box" placeholder="🔍 Поиск по слову…  (Ctrl+K)">
+    <select id="posFilter"><option value="">Все части речи</option></select>
+    <button class="secondary" id="exportBtn" title="Скачать CSV">⬇ CSV</button>
+    <button class="secondary" id="resetBtn" title="Очистить">✕ Сбросить</button>
+  </div>
+
+  <table id="resultTable">
+    <thead>
+      <tr>
+        <th style="width:12%" data-sort="rank">Исх. № <span class="arrow"></span></th>
+        <th style="width:58%" data-sort="word">Слово <span class="arrow"></span></th>
+        <th style="width:30%" data-sort="pos">Часть речи <span class="arrow"></span></th>
+      </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+  <div class="empty" id="empty">Ничего не найдено</div>
+
+<script>
+(() => {
+  'use strict';
+
+  let allData = [];
+  let sortKey = 'word';
+  let sortDir = 1; // 1 — по возрастанию, -1 — по убыванию
+
+  const $ = id => document.getElementById(id);
+
+  // ---------- Загрузка файла ----------
+  const dropzone = $('dropzone');
+  const fileInput = $('fileInput');
+
+  ['dragenter', 'dragover'].forEach(ev =>
+    dropzone.addEventListener(ev, e => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    })
+  );
+  ['dragleave', 'drop'].forEach(ev =>
+    dropzone.addEventListener(ev, e => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+    })
+  );
+  dropzone.addEventListener('drop', e => {
+    const file = e.dataTransfer.files[0];
+    if (file) readFile(file);
+  });
+  fileInput.addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (file) readFile(file);
+  });
+
+  function readFile(file) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      $('textInput').value = ev.target.result;
+      process(); // сразу обрабатываем
+    };
+    reader.onerror = () => alert('Не удалось прочитать файл');
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  // ---------- Парсинг ----------
+  // Основной формат: число, слово, часть речи (кириллица)
+  const LINE_RE = /^(\d+)[\s\u00A0]+(.+?)[\s\u00A0]+([а-яё]+)\s*$/i;
+  // Запасной: число + слово без части речи
+  const LINE_FALLBACK_RE = /^(\d+)[\s\u00A0]+(.+)$/;
+
+  function parse(text) {
+    const out = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+
+      const m = line.match(LINE_RE);
+      if (m) {
+        out.push({
+          rank: parseInt(m[1], 10),
+          word: m[2].trim(),
+          pos: m[3].trim().toLowerCase()
+        });
+        continue;
+      }
+      const m2 = line.match(LINE_FALLBACK_RE);
+      if (m2) {
+        out.push({
+          rank: parseInt(m2[1], 10),
+          word: m2[2].trim(),
+          pos: ''
+        });
+      }
+    }
+    return out;
+  }
+
+  function process() {
+    const text = $('textInput').value;
+    if (!text.trim()) return alert('Загрузите файл или вставьте текст.');
+
+    allData = parse(text);
+    if (!allData.length) {
+      return alert('Не удалось распознать ни одной строки. Проверьте формат: «номер слово часть_речи».');
+    }
+
+    sortKey = 'word';
+    sortDir = 1;
+
+    // Заполняем фильтр по частям речи с подсчётом
+    const counts = {};
+    for (const r of allData) counts[r.pos] = (counts[r.pos] || 0) + 1;
+    const posList = Object.keys(counts).filter(Boolean).sort((a, b) => a.localeCompare(b, 'ru'));
+    $('posFilter').innerHTML =
+      '<option value="">Все части речи</option>' +
+      posList.map(p => `<option value="${escapeAttr(p)}">${escapeHtml(p)} (${counts[p]})</option>`).join('');
+
+    $('toolbar').classList.add('show');
+    $('stats').classList.add('show');
+    $('resultTable').classList.add('show');
+    render();
+  }
+
+  // ---------- Фильтр + сортировка ----------
+  function applyFiltersSort() {
+    const q = $('searchInput').value.toLowerCase().trim();
+    const pos = $('posFilter').value;
+
+    let rows = allData;
+    if (q) rows = rows.filter(r => r.word.toLowerCase().includes(q));
+    if (pos) rows = rows.filter(r => r.pos === pos);
+
+    const dir = sortDir;
+    const key = sortKey;
+    rows = [...rows].sort((a, b) => {
+      if (key === 'rank') return (a.rank - b.rank) * dir;
+      return a[key].localeCompare(b[key], 'ru') * dir;
+    });
+    return { rows, q };
+  }
+
+  // ---------- Отрисовка ----------
+  function render() {
+    const { rows, q } = applyFiltersSort();
+    const tbody = $('tableBody');
+
+    // Подсветку тоже экранируем, чтобы искать в уже безопасной строке
+    const qHtml = escapeHtml(q);
+    const re = qHtml ? new RegExp(`(${escapeRegex(qHtml)})`, 'gi') : null;
+
+    let html = '';
+    for (const r of rows) {
+      const wordEscaped = escapeHtml(r.word);
+      const wordHtml = re ? wordEscaped.replace(re, '<mark>$1</mark>') : wordEscaped;
+      const posHtml = r.pos ? `<span class="badge">${escapeHtml(r.pos)}</span>` : '';
+      html += `<tr>
+        <td class="rank-cell">${r.rank}</td>
+        <td><strong>${wordHtml}</strong></td>
+        <td>${posHtml}</td>
+      </tr>`;
+    }
+    tbody.innerHTML = html;
+
+    $('empty').classList.toggle('show', rows.length === 0);
+    updateStats(rows.length);
+    updateSortArrows();
+  }
+
+  function updateStats(shown) {
+    const total = allData.length;
+    $('stats').textContent = shown === total
+      ? `Всего записей: ${total}`
+      : `Показано: ${shown} из ${total}`;
+  }
+
+  function updateSortArrows() {
+    document.querySelectorAll('th[data-sort]').forEach(th => {
+      const arrow = th.querySelector('.arrow');
+      if (th.dataset.sort === sortKey) {
+        arrow.textContent = sortDir === 1 ? '▲' : '▼';
+        arrow.style.opacity = 1;
+      } else {
+        arrow.textContent = '↕';
+        arrow.style.opacity = .4;
+      }
+    });
+  }
+
+  // ---------- Утилиты ----------
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+  function escapeAttr(s) { return escapeHtml(s); }
+  function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  // ---------- События ----------
+  $('processBtn').addEventListener('click', process);
+
+  let debounceTimer;
+  $('searchInput').addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(render, 120);
+  });
+
+  $('posFilter').addEventListener('change', render);
+
+  document.querySelectorAll('th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const key = th.dataset.sort;
+      if (sortKey === key) sortDir *= -1;
+      else { sortKey = key; sortDir = 1; }
+      render();
+    });
+  });
+
+  // ---------- Экспорт CSV ----------
+  $('exportBtn').addEventListener('click', () => {
+    const { rows } = applyFiltersSort();
+    const lines = ['rank,word,pos'];
+    for (const r of rows) {
+      lines.push(`${r.rank},${csvEscape(r.word)},${csvEscape(r.pos)}`);
+    }
+    // BOM — чтобы Excel правильно открыл кириллицу
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'frequency_dictionary.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  function csvEscape(s) {
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  // ---------- Сброс ----------
+  $('resetBtn').addEventListener('click', () => {
+    if (!allData.length) return;
+    if (!confirm('Очистить загруженные данные?')) return;
+    allData = [];
+    $('textInput').value = '';
+    $('searchInput').value = '';
+    $('toolbar').classList.remove('show');
+    $('stats').classList.remove('show');
+    $('resultTable').classList.remove('show');
+    $('empty').classList.remove('show');
+    $('tableBody').innerHTML = '';
+    fileInput.value = '';
+  });
+
+  // ---------- Ctrl/Cmd + K — фокус на поиск ----------
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && allData.length) {
+      e.preventDefault();
+      $('searchInput').focus();
+    }
+  });
+})();
+</script>
+</body>
+</html>
